@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="de"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Intimate Nights - Ultimate Edition</title>
+<style>
+:root {
+--primary: #8a0303; --primary-dark: #5e0000;
+--accent: #ff3366; --bg: #0d0d0d;
+--card: #1a1a1a; --text: #f0f0f0;
+--male: #3399ff; --female: #ff66b3; --neutral: #ffffff;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body {
+font-family: 'Georgia', serif;
+background: var(--bg); color: var(--text);
+margin: 0; padding: 15px;
+display: flex; justify-content: center; align-items: flex-start;
+min-height: 100vh;
+}
+.container {
+width: 100%; max-width: 500px; background: var(--card);
+padding: 25px; border-radius: 20px; border: 2px solid #333;
+box-shadow: 0 10px 30px rgba(0,0,0,0.8); margin-top: 10px;
+}
+.screen { display: none; }
+.screen.active { display: block; animation: fadeIn 0.3s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+h1, h2, h3 { text-align: center; color: var(--accent); margin-top: 0; }
+
+input, select, textarea {
+width: 100%; padding: 14px; margin-bottom: 12px;
+border-radius: 10px; border: 1px solid #444;
+background: #000; color: white; font-size: 16px;
+}
+button {
+width: 100%; padding: 16px; margin-bottom: 10px;
+border: none; border-radius: 50px;
+background: linear-gradient(45deg, var(--primary), var(--primary-dark));
+color: white; font-size: 16px; font-weight: bold; cursor: pointer;
+}
+.btn-green { background: linear-gradient(45deg, #1e7e34, #145523); }
+.btn-blue { background: linear-gradient(45deg, #0056b3, #003d82); }
+.btn-orange { background: linear-gradient(45deg, #cc5500, #8a3a00); }
+.btn-gray { background: #333; }
+
+.scoreboard { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 20px; }
+.score-badge { background: #000; padding: 6px 12px; border-radius: 20px; border: 1px solid var(--accent); font-size: 14px; }
+
+.task-box {
+background: #000; padding: 20px; border-radius: 15px;
+text-align: center; font-size: 1.2em; min-height: 120px;
+display: flex; align-items: center; justify-content: center;
+border: 1px solid #333; margin-bottom: 20px;
+}
+#timer-display { font-size: 3em; text-align: center; color: var(--accent); font-weight: bold; margin-bottom: 20px; }
+
+.category-group { background: #111; margin-bottom: 10px; border-radius: 10px; border: 1px solid #333; }
+.cat-header { padding: 15px; font-weight: bold; display: flex; justify-content: space-between; cursor: pointer; }
+.cat-body { padding: 10px; display: none; background: #000; max-height: 250px; overflow-y: auto; }
+.cat-body.open { display: block; }
+
+.task-item { padding: 10px; border-bottom: 1px solid #222; display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+.g-all { border-left: 4px solid var(--neutral); }
+.g-m { border-left: 4px solid var(--male); }
+.g-w { border-left: 4px solid var(--female); }
+.btn-mini { padding: 5px 10px; width: auto; margin: 0; font-size: 12px; border-radius: 5px; }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<div id="screen-start" class="screen active">
+<h1>Intimate Nights</h1>
+<label>Kategorie:</label>
+<select id="setup-cat">
+<option value="l1">1. Soft (Angezogen)</option>
+<option value="l2">2. Erotisch (Unterwäsche)</option>
+<option value="l3">3. Feuer Frei (Nackt)</option>
+<option value="l4">4. Hemmungslos (Action)</option>
+</select>
+<label>Anzahl der Spieler:</label>
+<input type="number" id="setup-players" value="2">
+<label>Anzahl der Runden:</label>
+<input type="number" id="setup-rounds" value="5">
+<button onclick="startSetup()">Profile erstellen</button>
+<button onclick="openManager()" class="btn-gray">Aufgaben Manager</button>
+</div>
+
+<div id="screen-profile" class="screen">
+<h2 id="profile-title">Spieler 1</h2>
+<input type="text" id="prof-name" placeholder="Name">
+<select id="prof-gender">
+<option value="w">Weiblich</option>
+<option value="m">Männlich</option>
+</select>
+<select id="prof-orient">
+<option value="hetero">Hetero</option>
+<option value="bi">Bi</option>
+<option value="homo">Homo</option>
+</select>
+<input type="text" id="prof-reward" placeholder="Belohnung bei Sieg (optional)">
+<button onclick="saveProfile()">Speichern &amp; Weiter</button>
+<button onclick="goBackProfile()" class="btn-gray">Zurück</button>
+</div>
+
+<div id="screen-game" class="screen">
+<div id="game-scoreboard" class="scoreboard"></div>
+<h2 id="game-player-name">Name</h2>
+<p style="text-align:center; color:#ffcc00; margin-top:-10px;" id="game-task-points">Punkte: 0</p>
+
+<div class="task-box" id="game-task-text">Lade Aufgabe...</div>
+<div id="timer-display">00:00</div>
+
+<div id="ctrl-start">
+<button onclick="startTimer()" class="btn-green">Start</button>
+<button onclick="finishTurn(0)" class="btn-gray">Überspringen</button>
+</div>
+<div id="ctrl-running" style="display:none;">
+<button onclick="stopTimer()" class="btn-blue">Erledigt!</button>
+</div>
+<div id="ctrl-jury" style="display:none;">
+<h3 style="color:white;">Bestanden?</h3>
+<button onclick="finishTurn(currentTask.p)" class="btn-green">JA (Punkte geben)</button>
+<button onclick="finishTurn(0)" class="btn-gray">NEIN (0 Punkte)</button>
+</div>
+</div>
+
+<div id="screen-manager" class="screen">
+<h2>Aufgaben Editor</h2>
+<div id="cat-list-container"><div class="category-group"><div class="cat-header" onclick="toggleCat('l1')">1. Soft <span>(18)</span></div><div class="cat-body" id="body-l1"><div class="task-item g-all"><span style="flex:1;">Setz dich rittlings auf [z1] u...</span><div><button class="btn-mini btn-blue" onclick="editTask('l1', 0)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l1', 0)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Massiere den Schritt von [m] d...</span><div><button class="btn-mini btn-blue" onclick="editTask('l1', 1)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l1', 1)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Drücke [z1] gegen die Wand, gr...</span><div><button class="btn-mini btn-blue" onclick="editTask('l1', 2)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l1', 2)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Knete die Brüste von [w] fest ...</span><div><button class="btn-mini btn-blue" onclick="editTask('l1', 3)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l1', 3)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Reibe dein Becken (angezogen) ...</span><div><button class="btn-mini btn-blue" onclick="editTask('l1', 4)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l1', 4)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Lass dich von [z1] auf den Rüc...</span><div><button class="btn-mini btn-blue" onclick="editTask('l1', 5)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l1', 5)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Setz dich auf den Schoß von [z...</span><div><button class="btn-mini btn-blue" onclick="editTask('l1', 6)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l1', 6)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Führe die Hand von [z1] an dei...</span><div><button class="btn-mini btn-blue" onclick="editTask('l1', 7)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l1', 7)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Beuge dich über [z1], drücke d...</span><div><button class="btn-mini btn-blue" onclick="editTask('l1', 8)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l1', 8)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Lass [m] sich auf einen Stuhl ...</span><div><button class="btn-mini btn-blue" onclick="editTask('l1', 9)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l1', 9)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Greife [w] von hinten, drücke ...</span><div><button class="btn-mini btn-blue" onclick="editTask('l1', 10)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l1', 10)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Streichle [z1] spürbar über di...</span><div><button class="btn-mini btn-blue" onclick="editTask('l1', 11)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l1', 11)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Lass [z1] deinen bekleideten S...</span><div><button class="btn-mini btn-blue" onclick="editTask('l1', 12)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l1', 12)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Lecke und sauge intensiv an de...</span><div><button class="btn-mini btn-blue" onclick="editTask('l1', 13)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l1', 13)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Klemme das Bein von [z1] zwisc...</span><div><button class="btn-mini btn-blue" onclick="editTask('l1', 14)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l1', 14)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Lege die Hände von [z1] auf de...</span><div><button class="btn-mini btn-blue" onclick="editTask('l1', 15)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l1', 15)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Knete den bekleideten Schritt ...</span><div><button class="btn-mini btn-blue" onclick="editTask('l1', 16)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l1', 16)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Gib [z1] einen leidenschaftlic...</span><div><button class="btn-mini btn-blue" onclick="editTask('l1', 17)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l1', 17)">X</button></div></div></div></div><div class="category-group"><div class="cat-header" onclick="toggleCat('l2')">2. Erotisch <span>(12)</span></div><div class="cat-body" id="body-l2"><div class="task-item g-all"><span style="flex:1;">Lass dir von [z1] mit der Gert...</span><div><button class="btn-mini btn-blue" onclick="editTask('l2', 0)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l2', 0)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Massiere den Schritt von [m] i...</span><div><button class="btn-mini btn-blue" onclick="editTask('l2', 1)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l2', 1)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Lass [z1] deine Hände mit Hand...</span><div><button class="btn-mini btn-blue" onclick="editTask('l2', 2)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l2', 2)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Setz dich auf den Schoß von [z...</span><div><button class="btn-mini btn-blue" onclick="editTask('l2', 3)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l2', 3)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Knie dich vor [z1] und massier...</span><div><button class="btn-mini btn-blue" onclick="editTask('l2', 4)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l2', 4)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Lass dir von [z1] sanft die Un...</span><div><button class="btn-mini btn-blue" onclick="editTask('l2', 5)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l2', 5)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Streichle die nackten Brüste/d...</span><div><button class="btn-mini btn-blue" onclick="editTask('l2', 6)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l2', 6)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Stelle dich an die Wand und la...</span><div><button class="btn-mini btn-blue" onclick="editTask('l2', 7)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l2', 7)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Lecke langsam über den Hals vo...</span><div><button class="btn-mini btn-blue" onclick="editTask('l2', 8)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l2', 8)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Lass dich von [z1] aufs Bett d...</span><div><button class="btn-mini btn-blue" onclick="editTask('l2', 9)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l2', 9)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Nimm die Gerte und streichle d...</span><div><button class="btn-mini btn-blue" onclick="editTask('l2', 10)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l2', 10)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Lass [z1] deine Brustwarzen fü...</span><div><button class="btn-mini btn-blue" onclick="editTask('l2', 11)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l2', 11)">X</button></div></div></div></div><div class="category-group"><div class="cat-header" onclick="toggleCat('l3')">3. Nackt <span>(10)</span></div><div class="cat-body" id="body-l3"><div class="task-item g-all"><span style="flex:1;">Die stille Verführung: Widme d...</span><div><button class="btn-mini btn-blue" onclick="editTask('l3', 0)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l3', 0)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Die Fesseln der Lust: Fixiere ...</span><div><button class="btn-mini btn-blue" onclick="editTask('l3', 1)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l3', 1)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Spiegelspiel: [z1] bewegt sich...</span><div><button class="btn-mini btn-blue" onclick="editTask('l3', 2)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l3', 2)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Hautkontakt: Legt euch nackt a...</span><div><button class="btn-mini btn-blue" onclick="editTask('l3', 3)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l3', 3)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Gehorsam: [z1] darf dir für 2 ...</span><div><button class="btn-mini btn-blue" onclick="editTask('l3', 4)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l3', 4)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Die Zeitlupe: Alles, was du an...</span><div><button class="btn-mini btn-blue" onclick="editTask('l3', 5)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l3', 5)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Augen zu: Verbinde [z1] die Au...</span><div><button class="btn-mini btn-blue" onclick="editTask('l3', 6)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l3', 6)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Blickduell: Ihr seid euch so n...</span><div><button class="btn-mini btn-blue" onclick="editTask('l3', 7)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l3', 7)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Körperpfad: Fahre mit deiner Z...</span><div><button class="btn-mini btn-blue" onclick="editTask('l3', 8)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l3', 8)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Die Spannung: Reize [z1] für 2...</span><div><button class="btn-mini btn-blue" onclick="editTask('l3', 9)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l3', 9)">X</button></div></div></div></div><div class="category-group"><div class="cat-header" onclick="toggleCat('l4')">4. Action <span>(6)</span></div><div class="cat-body open" id="body-l4"><div class="task-item g-m"><span style="flex:1;">Vollziehe den Akt mit [z1].</span><div><button class="btn-mini btn-blue" onclick="editTask('l4', 0)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l4', 0)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Habt Sex zu dritt mit [z1] und...</span><div><button class="btn-mini btn-blue" onclick="editTask('l4', 1)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l4', 1)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Lecke muschi</span><div><button class="btn-mini btn-blue" onclick="editTask('l4', 2)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l4', 2)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Blase Penis von [m]</span><div><button class="btn-mini btn-blue" onclick="editTask('l4', 3)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l4', 3)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Knete [w] titten</span><div><button class="btn-mini btn-blue" onclick="editTask('l4', 4)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l4', 4)">X</button></div></div><div class="task-item g-all"><span style="flex:1;">Tanze für [z1]</span><div><button class="btn-mini btn-blue" onclick="editTask('l4', 5)">✎</button> <button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask('l4', 5)">X</button></div></div></div></div></div>
+
+<div style="background:#111; padding:15px; border-radius:10px; border:1px solid #333; margin-top:15px;">
+<h3 id="form-title" style="margin-top:0; font-size:16px;">Neue Aufgabe</h3>
+<input type="hidden" id="edit-id" value="-1">
+<textarea id="edit-txt" placeholder="Aufgabetext... [z1]=Zielperson, [z2]=2. Ziel, [m]=Mann, [w]=Frau" rows="3"></textarea>
+<div style="display:flex; gap:10px;">
+<input type="number" id="edit-pts" placeholder="Punkte" value="5">
+<input type="number" id="edit-min" placeholder="Minuten" value="1" step="0.5">
+</div>
+<div style="display:flex; gap:10px;">
+<select id="edit-cat">
+<option value="l1">1. Soft</option>
+<option value="l2">2. Erotisch</option>
+<option value="l3">3. Nackt</option>
+<option value="l4">4. Action</option>
+</select>
+<select id="edit-gen">
+<option value="all">Für Alle</option>
+<option value="m">Für Männer</option>
+<option value="w">Für Frauen</option>
+</select>
+</div>
+<button onclick="saveTask()" class="btn-green">Speichern</button>
+</div>
+
+<button onclick="resetPool()" class="btn-orange" style="margin-top:20px;">Gespielte Aufgaben zurücksetzen</button>
+<button onclick="exportApp()" class="btn-blue">App Exportieren (Backup)</button>
+<button onclick="showScreen('screen-start')" class="btn-gray">Zurück zum Menü</button>
+</div>
+</div>
+
+<script>
+window.onerror = function(msg, url, line) {
+    alert("Entwickler-Info (Fehler aufgetreten):\n" + msg + "\nZeile: " + line);
+    return false;
+};
+
+var players = [];
+var cfgMaxPlayers = 2;
+var cfgMaxRounds = 5;
+var cfgCategory = 'l1';
+var currentRound = 1;
+var turnQueue = [];
+var currentTask = null;
+var timerInt = null;
+var timeLeft = 0;
+var audioCtx = null;
+
+function initAudio() {
+    try {
+        if (!audioCtx) {
+            var AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (AudioContext) { audioCtx = new AudioContext(); }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') { audioCtx.resume(); }
+    } catch(e) { console.log("Audio Error", e); }
+}
+
+function playBeep() {
+    try {
+        if (!audioCtx) return;
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.frequency.value = 880;
+        osc.start();
+        gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + 0.5);
+        osc.stop(audioCtx.currentTime + 0.5);
+    } catch(e) {}
+}
+
+var defaultTasks = {
+"l1": [
+{ "t": "Setz dich rittlings auf [z1] und reibe deinen bekleideten Schritt für 2 Minuten intensiv an seinem/ihrem, bis es richtig heiß wird.", "s": 120, "p": 5, "g": "all" },
+{ "t": "Massiere den Schritt von [m] durch die Hose mit festem Druck, während du ihm tief in die Augen schaust (1 Minute).", "s": 60, "p": 4, "g": "all" },
+{ "t": "Drücke [z1] gegen die Wand, greife fest seinen/ihren Po und küsse ihn/sie extrem fordernd und tief.", "s": 60, "p": 4, "g": "all" },
+{ "t": "Knete die Brüste von [w] fest durch ihr Oberteil, während du ihren Hals feucht ableckst und leicht zubeißt.", "s": 60, "p": 5, "g": "all" },
+{ "t": "Reibe dein Becken (angezogen) im Stehen kreisend an dem von [z1], während deine Hände fordernd seinen/ihren Rücken entlanggleiten.", "s": 60, "p": 4, "g": "all" },
+{ "t": "Lass dich von [z1] auf den Rücken legen. Er/Sie soll sich schwer auf dich legen und seinen/ihren Schritt für 2 Minuten an deinem reiben.", "s": 120, "p": 5, "g": "all" },
+{ "t": "Setz dich auf den Schoß von [z1], schlinge deine Beine um ihn/sie und massiere dabei seinen/ihren Nacken, während ihr euch küsst.", "s": 60, "p": 4, "g": "all" },
+{ "t": "Führe die Hand von [z1] an deinen bekleideten Schritt und drücke sie fest an dich, um zu zeigen, wie sehr du berührt werden willst.", "s": 30, "p": 3, "g": "all" },
+{ "t": "Beuge dich über [z1], drücke deine Brust an ihn/sie und flüstere ihm/ihr so detailliert wie möglich ins Ohr, was du später noch machen willst.", "s": 60, "p": 3, "g": "all" },
+{ "t": "Lass [m] sich auf einen Stuhl setzen, stell dich zwischen seine Beine und drücke sein Gesicht sanft an deinen bekleideten Schritt.", "s": 60, "p": 5, "g": "all" },
+{ "t": "Greife [w] von hinten, drücke deine bekleidete Körpermitte fest an ihren Po und küsse intensiv und feucht ihren Nacken.", "s": 60, "p": 5, "g": "all" },
+{ "t": "Streichle [z1] spürbar über die Oberschenkel und fahre immer wieder ganz dicht an den Schritt heran, ohne ihn direkt zu berühren (Necken für 2 Minuten).", "s": 120, "p": 5, "g": "all" },
+{ "t": "Lass [z1] deinen bekleideten Schritt für 2 Minuten ununterbrochen mit der flachen Hand massieren, während ihr euch innig küsst.", "s": 120, "p": 5, "g": "all" },
+{ "t": "Lecke und sauge intensiv an der Kieferkante und am Ohrläppchen von [z1], während du seine/ihre Hüften fest umklammerst.", "s": 60, "p": 4, "g": "all" },
+{ "t": "Klemme das Bein von [z1] zwischen deine Oberschenkel und reibe deinen Schritt spürbar daran (alles über der Kleidung).", "s": 60, "p": 4, "g": "all" },
+{ "t": "Lege die Hände von [z1] auf dein Gesäß und bewege deine Hüften extrem provokant und langsam an seinem/ihrem Schritt.", "s": 60, "p": 5, "g": "all" },
+{ "t": "Knete den bekleideten Schritt von [z1] mit beiden Händen und massiere gleichzeitig mit den Daumen sanft seinen/ihren Unterbauch.", "s": 60, "p": 5, "g": "all" },
+{ "t": "Gib [z1] einen leidenschaftlichen Zungenkuss und beiß ihm/ihr dabei leicht in die Unterlippe, während du sein/ihr Becken an dich drückst.", "s": 60, "p": 4, "g": "all" }
+],
+"l2": [
+{ "t": "Lass dir von [z1] mit der Gerte leicht über die nackten Oberschenkel bis hoch zur Unterwäsche streichen, ohne dich zu bewegen.", "s": 60, "p": 6, "g": "all" },
+{ "t": "Massiere den Schritt von [m] intensiv für 2 Minuten, aber bleibe dabei streng über dem Stoff seiner Unterwäsche.", "s": 120, "p": 8, "g": "all" },
+{ "t": "Lass [z1] deine Hände mit Handschellen fixieren und ertrage es, wie er/sie deinen Bauch und Hals ausgiebig küsst.", "s": 60, "p": 7, "g": "all" },
+{ "t": "Setz dich auf den Schoß von [z1] und reibe deine Unterwäsche für 2 Minuten kreisend und fordernd an seiner/ihrer.", "s": 120, "p": 8, "g": "all" },
+{ "t": "Knie dich vor [z1] und massiere seine/ihre Oberschenkel, während du seinen/ihren Bauch feucht küsst.", "s": 60, "p": 7, "g": "all" },
+{ "t": "Lass dir von [z1] sanft die Unterwäsche ein Stück zur Seite ziehen, damit er/sie einen genauen Blick auf dich werfen kann (nicht anfassen!).", "s": 60, "p": 6, "g": "all" },
+{ "t": "Streichle die nackten Brüste/die Brust von [w] für 2 Minuten und halte dabei intensiven Blickkontakt.", "s": 120, "p": 8, "g": "all" },
+{ "t": "Stelle dich an die Wand und lass dich von [z1] überall abtasten – er/sie darf für 10 Sekunden als Ausnahme auch tief unter deine Unterwäsche fassen.", "s": 60, "p": 9, "g": "all" },
+{ "t": "Lecke langsam über den Hals von [z1] und knete dabei fest seinen/ihren Po über der Unterwäsche.", "s": 60, "p": 7, "g": "all" },
+{ "t": "Lass dich von [z1] aufs Bett drücken. Er/sie darf sich schwer auf dich legen und sein/ihr Becken an deins reiben.", "s": 60, "p": 7, "g": "all" },
+{ "t": "Nimm die Gerte und streichle damit langsam den Körper von [z1] ab, reize ihn/sie, aber berühre nicht die Unterwäsche.", "s": 60, "p": 6, "g": "all" },
+{ "t": "Lass [z1] deine Brustwarzen für 1 Minute intensiv mit den Fingern oder Lippen verwöhnen und stöhne, wenn es dir gefällt.", "s": 60, "p": 7, "g": "all" }
+],
+"l3": [
+{ "t": "Die stille Verführung: Widme dich 3 Minuten lang nur den Reaktionen von [z1], ohne dass ihr sprecht.", "s": 180, "p": 10, "g": "all" },
+{ "t": "Die Fesseln der Lust: Fixiere [z1] an den Handgelenken und erkunde seinen/ihren Oberkörper mit deinen Lippen, bis die Spannung kaum noch auszuhalten ist.", "s": 90, "p": 10, "g": "all" },
+{ "t": "Spiegelspiel: [z1] bewegt sich so, wie es ihm/ihr gefällt, und du musst jede einzelne Bewegung exakt imitieren.", "s": 90, "p": 9, "g": "all" },
+{ "t": "Hautkontakt: Legt euch nackt aufeinander und bewegt euch nur durch langsames Atmen, spürt die Wärme des anderen.", "s": 90, "p": 8, "g": "all" },
+{ "t": "Gehorsam: [z1] darf dir für 2 Minuten einen beliebigen Befehl geben, wie du ihn/sie berühren sollst – du führst ihn direkt aus.", "s": 120, "p": 11, "g": "all" },
+{ "t": "Die Zeitlupe: Alles, was du an [z1] tust, muss in extremster Zeitlupe geschehen. Kein schnelles Tempo erlaubt.", "s": 90, "p": 9, "g": "all" },
+{ "t": "Augen zu: Verbinde [z1] die Augen und berühre ihn/sie an Stellen, von denen du weißt, dass er/sie besonders empfindlich reagiert.", "s": 90, "p": 10, "g": "all" },
+{ "t": "Blickduell: Ihr seid euch so nah wie möglich, die Gesichter fast aneinander, und ihr dürft 3 Minuten lang nicht wegschauen.", "s": 180, "p": 8, "g": "all" },
+{ "t": "Körperpfad: Fahre mit deiner Zunge einen kompletten Weg von den Schultern bis zu den Knien von [z1], ohne den Kontakt zu unterbrechen.", "s": 60, "p": 10, "g": "all" },
+{ "t": "Die Spannung: Reize [z1] für 2 Minuten überall, aber lass den intimsten Bereich komplett aus – bring ihn/sie dazu, darum zu betteln.", "s": 120, "p": 11, "g": "all" }
+],
+"l4": [
+{ "t": "Vollziehe den Akt mit [z1].", "s": 300, "p": 20, "g": "all" },
+{ "t": "Habt Sex zu dritt mit [z1] und [z2].", "s": 420, "p": 35, "g": "all" }
+]
+};
+
+var tasks = defaultTasks;
+var usedTasks = { "l1": [], "l2": [], "l3": [], "l4": [] };
+
+try {
+    var storedTasks = localStorage.getItem('swinger_db_v4');
+    if (storedTasks) { tasks = JSON.parse(storedTasks); }
+    else { tasks = defaultTasks; }
+
+    var storedUsed = localStorage.getItem('swinger_used_v4');
+    if (storedUsed) { usedTasks = JSON.parse(storedUsed); }
+} catch(e) { console.log("LocalStorage Error", e); }
+
+function saveData() {
+    try {
+        localStorage.setItem('swinger_db_v4', JSON.stringify(tasks));
+        localStorage.setItem('swinger_used_v4', JSON.stringify(usedTasks));
+    } catch(e) { console.log("Save Error", e); }
+}
+
+function showScreen(id) {
+    var screens = document.querySelectorAll('.screen');
+    for (var i = 0; i < screens.length; i++) { screens[i].classList.remove('active'); }
+    document.getElementById(id).classList.add('active');
+}
+
+function startSetup() {
+    cfgCategory = document.getElementById('setup-cat').value;
+    cfgMaxPlayers = parseInt(document.getElementById('setup-players').value) || 2;
+    cfgMaxRounds = parseInt(document.getElementById('setup-rounds').value) || 5;
+    players = [];
+    currentRound = 1;
+    document.getElementById('profile-title').innerText = "Spieler 1";
+    showScreen('screen-profile');
+}
+
+function saveProfile() {
+    var n = document.getElementById('prof-name').value;
+    if (!n) { alert("Bitte einen Namen eingeben!"); return; }
+
+    players.push({
+        name: n, gender: document.getElementById('prof-gender').value,
+        orient: document.getElementById('prof-orient').value,
+        reward: document.getElementById('prof-reward').value || "Ehre", score: 0
+    });
+
+    document.getElementById('prof-name').value = "";
+    document.getElementById('prof-reward').value = "";
+
+    if (players.length < cfgMaxPlayers) {
+        document.getElementById('profile-title').innerText = "Spieler " + (players.length + 1);
+    } else {
+        buildQueue(); updateScoreboard(); showScreen('screen-game'); playTurn();
+    }
+}
+
+function goBackProfile() {
+    if (players.length > 0) {
+        players.pop();
+        document.getElementById('profile-title').innerText = "Spieler " + (players.length + 1);
+    } else { showScreen('screen-start'); }
+}
+
+function buildQueue() {
+    turnQueue = [];
+    for (var i = 0; i < players.length; i++) { turnQueue.push(i); }
+    turnQueue.sort(function() { return Math.random() - 0.5; });
+}
+
+function updateScoreboard() {
+    var sb = document.getElementById('game-scoreboard');
+    sb.innerHTML = '';
+    for (var i = 0; i < players.length; i++) {
+        var badge = document.createElement('div');
+        badge.className = 'score-badge';
+        badge.innerHTML = players[i].name + ': <b>' + players[i].score + '</b>';
+        sb.appendChild(badge);
+    }
+}
+
+function getTargetPlayers(currentPlayer, requiredCount) {
+    var validTargets = [];
+    for (var i = 0; i < players.length; i++) {
+        var p = players[i];
+        if (p.name === currentPlayer.name) continue;
+        var isMatch = false;
+        if (currentPlayer.orient === 'bi') { isMatch = true; }
+        else if (currentPlayer.orient === 'hetero') { if (currentPlayer.gender !== p.gender) isMatch = true; }
+        else if (currentPlayer.orient === 'homo') { if (currentPlayer.gender === p.gender) isMatch = true; }
+        if (isMatch) validTargets.push(p.name);
+    }
+    validTargets.sort(function() { return Math.random() - 0.5; });
+    var results = [];
+    for (var j = 0; j < requiredCount; j++) {
+        if (validTargets[j]) { results.push(validTargets[j]); }
+        else { results.push("jemanden"); }
+    }
+    return results;
+}
+
+function getPlayerByGender(gender) {
+    var match = [];
+    for (var i = 0; i < players.length; i++) {
+        if (players[i].gender === gender) match.push(players[i].name);
+    }
+    if (match.length === 0) return (gender === 'm' ? "einen Mann" : "eine Frau");
+    return match[Math.floor(Math.random() * match.length)];
+}
+
+function playTurn() {
+    clearInterval(timerInt);
+    document.getElementById('ctrl-start').style.display = 'block';
+    document.getElementById('ctrl-running').style.display = 'none';
+    document.getElementById('ctrl-jury').style.display = 'none';
+
+    var pIdx = turnQueue[0];
+    var player = players[pIdx];
+    document.getElementById('game-player-name').innerText = player.name;
+
+    var pool = tasks[cfgCategory] || [];
+    var genderPool = [];
+    for (var i = 0; i < pool.length; i++) {
+        if (pool[i].g === 'all' || pool[i].g === player.gender) { genderPool.push(pool[i]); }
+    }
+
+    if (genderPool.length === 0) {
+        document.getElementById('game-task-text').innerText = "Keine Aufgaben vorhanden!";
+        return;
+    }
+
+    var available = [];
+    for (var j = 0; j < genderPool.length; j++) {
+        if (usedTasks[cfgCategory].indexOf(genderPool[j].t) === -1) { available.push(genderPool[j]); }
+    }
+
+    if (available.length === 0) {
+        usedTasks[cfgCategory] = [];
+        saveData();
+        available = genderPool;
+    }
+
+    var task = available[Math.floor(Math.random() * available.length)];
+    usedTasks[cfgCategory].push(task.t);
+    saveData();
+    currentTask = task;
+
+    var targets = getTargetPlayers(player, 2);
+    var text = task.t;
+
+    // DIE 100% SICHERE METHODE UM PLATZHALTER ZU ERSETZEN (Kompatibel mit allen Geräten)
+    var t1 = (targets && targets.length > 0 && targets[0]) ? targets[0] : "jemanden";
+    var t2 = (targets && targets.length > 1 && targets[1]) ? targets[1] : "jemanden";
+    var mName = getPlayerByGender('m') || "einen Mann";
+    var wName = getPlayerByGender('w') || "eine Frau";
+
+    text = text.split("[z1]").join(t1);
+    text = text.split("[z2]").join(t2);
+    text = text.split("[m]").join(mName);
+    text = text.split("[w]").join(wName);
+
+    document.getElementById('game-task-text').innerText = text;
+    document.getElementById('game-task-points').innerText = "Wert: " + task.p + " Punkte";
+    updateTimerDisplay(task.s);
+}
+
+function updateTimerDisplay(seconds) {
+    var m = Math.floor(seconds / 60); var s = seconds % 60;
+    document.getElementById('timer-display').innerText = (m < 10 ? '0' : '') + m + ":" + (s < 10 ? '0' : '') + s;
+}
+
+function startTimer() {
+    initAudio();
+    document.getElementById('ctrl-start').style.display = 'none';
+    document.getElementById('ctrl-running').style.display = 'block';
+    timeLeft = currentTask.s;
+
+    timerInt = setInterval(function() {
+        timeLeft--; updateTimerDisplay(timeLeft);
+        if (timeLeft <= 0) {
+            clearInterval(timerInt);
+            document.getElementById('timer-display').innerText = "ZEIT UM!";
+            playBeep();
+        }
+    }, 1000);
+}
+
+function stopTimer() {
+    clearInterval(timerInt);
+    document.getElementById('ctrl-running').style.display = 'none';
+    document.getElementById('ctrl-jury').style.display = 'block';
+}
+
+function finishTurn(points) {
+    var pIdx = turnQueue.shift();
+    players[pIdx].score += points;
+    updateScoreboard();
+
+    if (turnQueue.length === 0) {
+        currentRound++;
+        if (currentRound > cfgMaxRounds) {
+            var winner = players[0];
+            for (var i = 1; i < players.length; i++) {
+                if (players[i].score > winner.score) winner = players[i];
+            }
+            alert("SIEG FÜR " + winner.name + "!\nBelohnung: " + winner.reward);
+            location.reload();
+        } else { buildQueue(); playTurn(); }
+    } else { playTurn(); }
+}
+
+function openManager() {
+    renderManager(); showScreen('screen-manager');
+}
+
+function toggleCat(catId) {
+    var bodies = document.querySelectorAll('.cat-body');
+    for (var i = 0; i < bodies.length; i++) {
+        if (bodies[i].id !== 'body-' + catId) { bodies[i].classList.remove('open'); }
+    }
+    var target = document.getElementById('body-' + catId);
+    if (target.classList.contains('open')) { target.classList.remove('open'); }
+    else { target.classList.add('open'); }
+}
+
+function renderManager() {
+    var container = document.getElementById('cat-list-container');
+    container.innerHTML = '';
+    var catKeys = ['l1', 'l2', 'l3', 'l4'];
+    var catNames = ['1. Soft', '2. Erotisch', '3. Nackt', '4. Action'];
+
+    for (var c = 0; c < catKeys.length; c++) {
+        var key = catKeys[c]; var name = catNames[c]; var pool = tasks[key] || [];
+        var div = document.createElement('div'); div.className = 'category-group';
+        var headHtml = '<div class="cat-header" onclick="toggleCat(\'' + key + '\')">' + name + ' <span>(' + pool.length + ')</span></div>';
+        var bodyHtml = '<div class="cat-body" id="body-' + key + '">';
+
+        for (var i = 0; i < pool.length; i++) {
+            var snippet = pool[i].t.length > 30 ? pool[i].t.substring(0, 30) + '...' : pool[i].t;
+            bodyHtml += '<div class="task-item g-' + pool[i].g + '"><span style="flex:1;">' + snippet + '</span>' +
+            '<div><button class="btn-mini btn-blue" onclick="editTask(\'' + key + '\', ' + i + ')">✎</button> ' +
+            '<button class="btn-mini btn-gray" style="background:#cc0000;" onclick="deleteTask(\'' + key + '\', ' + i + ')">X</button></div></div>';
+        }
+        bodyHtml += '</div>'; div.innerHTML = headHtml + bodyHtml; container.appendChild(div);
+    }
+}
+
+function saveTask() {
+    var txt = document.getElementById('edit-txt').value;
+    if (!txt) { alert("Bitte Text eingeben!"); return; }
+    var newTask = {
+        t: txt,
+        p: parseInt(document.getElementById('edit-pts').value) || 5,
+        s: Math.round(parseFloat(document.getElementById('edit-min').value || 1) * 60),
+        g: document.getElementById('edit-gen').value
+    };
+    var cat = document.getElementById('edit-cat').value;
+    var idx = parseInt(document.getElementById('edit-id').value);
+
+    if (!tasks[cat]) tasks[cat] = [];
+    if (idx === -1) { tasks[cat].push(newTask); } else { tasks[cat][idx] = newTask; }
+    saveData(); renderManager();
+    document.getElementById('edit-txt').value = ''; document.getElementById('edit-id').value = '-1';
+    document.getElementById('form-title').innerText = 'Neue Aufgabe';
+}
+
+function editTask(cat, idx) {
+    var t = tasks[cat][idx];
+    document.getElementById('edit-txt').value = t.t;
+    document.getElementById('edit-pts').value = t.p;
+    document.getElementById('edit-min').value = (t.s / 60);
+    document.getElementById('edit-cat').value = cat;
+    document.getElementById('edit-gen').value = t.g;
+    document.getElementById('edit-id').value = idx;
+    document.getElementById('form-title').innerText = 'Aufgabe bearbeiten';
+    document.getElementById('edit-txt').focus();
+}
+
+function deleteTask(cat, idx) {
+    if (confirm("Wirklich löschen?")) { tasks[cat].splice(idx, 1); saveData(); renderManager(); }
+}
+
+function resetPool() {
+    usedTasks = { "l1": [], "l2": [], "l3": [], "l4": [] }; saveData(); alert("Pool erfolgreich zurückgesetzt!");
+}
+
+function exportApp() {
+    try {
+        showScreen('screen-start');
+        var html = document.documentElement.outerHTML;
+        var blob = new Blob(["<!DOCTYPE html>\n" + html], { type: "text/html;charset=utf-8" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a"); a.href = url; a.download = "IntimateNights_Custom.html";
+        document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+        showScreen('screen-manager');
+    } catch(e) {
+        alert("Export blockiert: " + e.message);
+        showScreen('screen-manager');
+    }
+}
+</script>
+
+
+</body></html>
